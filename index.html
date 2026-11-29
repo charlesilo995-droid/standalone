@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ForgeStack — Real App & Website Builder</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0f172a;
+      --panel-2: #16223b;
+      --border: #25344f;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      background: rgba(15, 23, 42, 0.9);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .logo { font-weight: 900; font-size: 18px; letter-spacing: 0.3px; }
+    .logo span { color: var(--accent); }
+    .wrap {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 920px) {
+      .wrap { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 12px 0 6px;
+      text-transform: uppercase;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #080d19;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+    }
+    textarea.code-box {
+      min-height: 220px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      margin-top: 12px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    button {
+      border: 0;
+      border-radius: 9px;
+      padding: 10px 14px;
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #05111d; }
+    .btn-green { background: var(--green); color: #04140e; }
+    .btn-ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+    iframe.preview {
+      width: 100%;
+      height: 440px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #ffffff;
+    }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">Forge<span>Stack</span> Builder</div>
+    <div class="hint" style="margin:0;">Generates real runnable HTML/JS apps & websites</div>
+  </header>
+
+  <div class="wrap">
+    <section class="card">
+      <h2 style="margin:0 0 6px;">Configure Your App</h2>
+      <div class="hint" style="margin:0;">Pick a template type, customize details, generate real code, preview, and download.</div>
+
+      <label for="appType">What are you creating?</label>
+      <select id="appType">
+        <option value="business">Business App (Client & Order Tracker)</option>
+        <option value="website">Website (Product / Service Landing Page)</option>
+        <option value="game">Web Game (Tap & Timer Arcade)</option>
+      </select>
+
+      <label for="appName">Brand / App Name</label>
+      <input id="appName" type="text" value="QuickServe Studio" />
+
+      <label for="tagline">Headline / Main Pitch</label>
+      <input id="tagline" type="text" value="Fast bookings, clear pricing, and instant client updates." />
+
+      <label for="accentColor">Accent Color</label>
+      <input id="accentColor" type="color" value="#2563eb" style="height:42px; padding:4px;" />
+
+      <div class="row">
+        <button class="btn-primary" id="generateBtn" type="button">Generate App</button>
+        <button class="btn-green" id="downloadBtn" type="button">Download .html</button>
+      </div>
+      <div class="hint">Tip: You can edit the generated HTML/JS on the right and click "Apply Code Edit" to test changes live.</div>
+    </section>
+
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <strong>Live Preview</strong>
+        <button class="btn-ghost" id="applyEditBtn" type="button">Apply Code Edit</button>
+      </div>
+      <iframe class="preview" id="previewFrame" sandbox="allow-scripts"></iframe>
+
+      <label for="generatedCode">Generated Source Code (Editable)</label>
+      <textarea class="code-box" id="generatedCode"></textarea>
+    </section>
+  </div>
+
+  <script>
+    const el = {
+      appType: document.getElementById("appType"),
+      appName: document.getElementById("appName"),
+      tagline: document.getElementById("tagline"),
+      accentColor: document.getElementById("accentColor"),
+      generateBtn: document.getElementById("generateBtn"),
+      downloadBtn: document.getElementById("downloadBtn"),
+      applyEditBtn: document.getElementById("applyEditBtn"),
+      previewFrame: document.getElementById("previewFrame"),
+      generatedCode: document.getElementById("generatedCode")
+    };
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function buildSource() {
+      const type = el.appType.value;
+      const name = esc(el.appName.value.trim() || "My App");
+      const tagline = esc(el.tagline.value.trim() || "Built with ForgeStack.");
+      const color = el.accentColor.value || "#2563eb";
+
+      let bodyContent = "";
+      let scriptContent = "";
+
+      if (type === "business") {
+        bodyContent = `
+          <div class="box">
+            <h1>${name}</h1>
+            <p class="sub">${tagline}</p>
+            <div class="form">
+              <input id="itemName" placeholder="Client or task name..." />
+              <input id="itemAmount" type="number" placeholder="Amount ($)" />
+              <button id="addBtn">Add Entry</button>
+            </div>
+            <ul id="list"></ul>
+            <div class="total">Total: $<span id="totalVal">0</span></div>
+          </div>`;
+        scriptContent = `
+          let total = 0;
+          const list = document.getElementById("list");
+          const totalEl = document.getElementById("totalVal");
+          document.getElementById("addBtn").addEventListener("click", () => {
+            const title = document.getElementById("itemName").value.trim() || "Service Order";
+            const amt = Number(document.getElementById("itemAmount").value) || 0;
+            total += amt;
+            totalEl.textContent = total.toFixed(2);
+            const li = document.createElement("li");
+            li.textContent = title + " — $" + amt.toFixed(2);
+            list.appendChild(li);
+          });`;
+      } else if (type === "website") {
+        bodyContent = `
+          <nav class="nav"><strong>${name}</strong><a href="#features">Features</a></nav>
+          <section class="hero">
+            <h1>${name}</h1>
+            <p>${tagline}</p>
+            <button id="ctaBtn">Get Started</button>
+            <p id="ctaMsg" class="msg"></p>
+          </section>
+          <section id="features" class="grid">
+            <div class="card"><h3>Fast Setup</h3><p>Launch cleanly on mobile and desktop browsers.</p></div>
+            <div class="card"><h3>Clear Value</h3><p>Focused layout built to convert visitors into leads.</p></div>
+            <div class="card"><h3>Easy Updates</h3><p>Edit text, colors, and sections anytime.</p></div>
+          </section>`;
+        scriptContent = `
+          document.getElementById("ctaBtn").addEventListener("click", () => {
+            document.getElementById("ctaMsg").textContent = "Interest registered for ${name}!";
+          });`;
+      } else {
+        bodyContent = `
+          <div class="box">
+            <h1>${name}</h1>
+            <p class="sub">${tagline}</p>
+            <div class="stats">Score: <strong id="score">0</strong> | Time: <strong id="timer">10</strong>s</div>
+            <button id="tapBtn">Tap Fast!</button>
+            <button id="resetBtn" class="ghost">Restart</button>
+          </div>`;
+        scriptContent = `
+          let score = 0, time = 10, interval = null;
+          const scoreEl = document.getElementById("score");
+          const timerEl = document.getElementById("timer");
+          document.getElementById("tapBtn").addEventListener("click", () => {
+            if (time <= 0) return;
+            if (!interval) {
+              interval = setInterval(() => {
+                time -= 1;
+                timerEl.textContent = time;
+                if (time <= 0) clearInterval(interval);
+              }, 1000);
+            }
+            score += 1;
+            scoreEl.textContent = score;
+          });
+          document.getElementById("resetBtn").addEventListener("click", () => {
+            clearInterval(interval);
+            interval = null;
+            score = 0;
+            time = 10;
+            scoreEl.textContent = score;
+            timerEl.textContent = time;
+          });`;
+      }
+
+      return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>${name}</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; background: #f8fafc; color: #0f172a; }
+  .box { max-width: 520px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 14px; box-shadow: 0 8px 24px rgba(15,23,42,0.08); }
+  .sub { color: #475569; }
+  .form { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+  input { flex: 1 1 140px; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; }
+  button { padding: 10px 16px; border: 0; border-radius: 8px; background: ${color}; color: #fff; font-weight: 700; cursor: pointer; }
+  button.ghost { background: #e2e8f0; color: #0f172a; }
+  ul { padding-left: 18px; }
+  .total, .stats { margin-top: 14px; font-weight: 700; }
+  .nav { display: flex; justify-content: space-between; max-width: 820px; margin: 0 auto 24px; }
+  .hero { max-width: 820px; margin: 0 auto 28px; text-align: center; padding: 28px; background: #fff; border-radius: 14px; }
+  .grid { max-width: 820px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+  .card { background: #fff; padding: 18px; border-radius: 12px; border: 1px solid #e2e8f0; }
+  .msg { color: ${color}; font-weight: 700; }
+</style>
+</head>
+<body>
+${bodyContent}
+<script>
+${scriptContent}
+<\/script>
+</body>
+</html>`;
+    }
+
+    function renderCode(code) {
+      el.generatedCode.value = code;
+      el.previewFrame.srcdoc = code;
+    }
+
+    function generate() {
+      renderCode(buildSource());
+    }
+
+    el.generateBtn.addEventListener("click", generate);
+    el.applyEditBtn.addEventListener("click", () => {
+      el.previewFrame.srcdoc = el.generatedCode.value;
+    });
+
+    el.downloadBtn.addEventListener("click", () => {
+      const slug = (el.appName.value.trim() || "app").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      const blob = new Blob([el.generatedCode.value], { type: "text/html" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${slug}.html`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    generate();
+  </script>
+</body>
+</html>
